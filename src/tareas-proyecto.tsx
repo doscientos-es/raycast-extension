@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 import { BACKOFFICE_URL, Page } from "./mcp";
 import CrearTarea from "./crear-tarea";
+import { BlockerForm } from "./developer-workflow-forms";
 import { ErrorEmpty, formatDate, runWrite, useMcpRead } from "./use-mcp";
 
 type Task = {
@@ -22,6 +23,12 @@ type Task = {
   priority?: string;
   due_date?: string | null;
   version: number;
+  blocked_reason?: string | null;
+  blocked_at?: string | null;
+  blocker_owner_id?: string | null;
+  blocker_review_on?: string | null;
+  github_issue_url?: string | null;
+  github_pr_url?: string | null;
 };
 
 const statuses: Array<{ value: string; title: string; icon: Icon; color: Color }> = [
@@ -66,9 +73,11 @@ function CommentForm({ taskId, onDone }: { taskId: string; onDone: () => void })
 
 export default function TareasProyecto({ projectId, projectName }: { projectId: string; projectName: string }) {
   const [showDone, setShowDone] = useState(false);
+  const [blockedOnly, setBlockedOnly] = useState(false);
   const { data, isLoading, error, revalidate } = useMcpRead<Page<Task>>("list_project_tasks", {
     projectId,
     includeCompleted: showDone,
+    blockedOnly,
     limit: 100,
   });
 
@@ -89,12 +98,28 @@ export default function TareasProyecto({ projectId, projectName }: { projectId: 
   }
 
   return (
-    <List isLoading={isLoading} navigationTitle={`Tareas · ${projectName}`} searchBarPlaceholder="Filtrar tareas…">
+    <List
+      isLoading={isLoading}
+      navigationTitle={`Tareas · ${projectName}`}
+      searchBarPlaceholder="Filtrar tareas…"
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Filtrar bloqueos"
+          value={blockedOnly ? "blocked" : "all"}
+          onChange={(value) => setBlockedOnly(value === "blocked")}
+        >
+          <List.Dropdown.Item value="all" title="Todas las tareas" />
+          <List.Dropdown.Item value="blocked" title="Solo bloqueadas" />
+        </List.Dropdown>
+      }
+    >
       {error ? <ErrorEmpty title="No se pudieron cargar las tareas" error={error} onRetry={revalidate} /> : null}
       {!error && !isLoading && !data?.items?.length ? (
         <List.EmptyView
           title="Sin tareas"
-          description="Este proyecto no tiene tareas abiertas."
+          description={
+            blockedOnly ? "No hay tareas bloqueadas en este proyecto." : "Este proyecto no tiene tareas abiertas."
+          }
           actions={
             <ActionPanel>
               <Action.Push title="Nueva Tarea" icon={Icon.PlusCircle} target={<CrearTarea projectId={projectId} />} />
@@ -110,11 +135,40 @@ export default function TareasProyecto({ projectId, projectName }: { projectId: 
             title={task.title}
             icon={{ source: current.icon, tintColor: current.color }}
             accessories={[
+              ...(task.blocked_reason
+                ? [{ tag: { value: "Bloqueada", color: Color.Orange }, tooltip: task.blocked_reason }]
+                : []),
+              ...(task.blocker_review_on
+                ? [{ text: `Revisar ${formatDate(task.blocker_review_on)}`, icon: Icon.Calendar }]
+                : []),
               ...(task.priority ? [{ tag: task.priority }] : []),
               ...(task.due_date ? [{ date: new Date(task.due_date), tooltip: formatDate(task.due_date) }] : []),
             ]}
             actions={
               <ActionPanel>
+                <ActionPanel.Section title="Bloqueos">
+                  {task.status !== "done" && task.status !== "cancelled" ? (
+                    <Action.Push
+                      title={task.blocked_reason ? "Editar Bloqueo" : "Bloquear Tarea"}
+                      icon={Icon.ExclamationMark}
+                      target={<BlockerForm task={task} onDone={revalidate} />}
+                    />
+                  ) : null}
+                  {task.blocked_reason ? (
+                    <Action
+                      title="Desbloquear Tarea"
+                      icon={Icon.CheckCircle}
+                      onAction={async () => {
+                        await runWrite(
+                          "set_task_blocker",
+                          { taskId: task.id, expectedVersion: task.version, reason: null },
+                          { loading: "Desbloqueando…", success: "Tarea desbloqueada" },
+                        );
+                        revalidate();
+                      }}
+                    />
+                  ) : null}
+                </ActionPanel.Section>
                 <ActionPanel.Section title="Cambiar estado">
                   {statuses
                     .filter((item) => item.value !== task.status)
@@ -144,6 +198,13 @@ export default function TareasProyecto({ projectId, projectName }: { projectId: 
                   icon={Icon.Eye}
                   onAction={() => setShowDone((value) => !value)}
                 />
+                <Action.OpenInBrowser title="Abrir Tarea En Doscientos" url={`${BACKOFFICE_URL}/tasks/${task.id}`} />
+                {task.github_issue_url ? (
+                  <Action.OpenInBrowser title="Abrir Issue En GitHub" url={task.github_issue_url} />
+                ) : null}
+                {task.github_pr_url ? (
+                  <Action.OpenInBrowser title="Abrir Pull Request" url={task.github_pr_url} />
+                ) : null}
                 <Action.OpenInBrowser
                   title="Abrir Proyecto En Doscientos"
                   url={`${BACKOFFICE_URL}/projects/${projectId}/tasks`}

@@ -2,12 +2,16 @@ import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useState } from "react";
 import { BACKOFFICE_URL, Page } from "./mcp";
 import CrearTarea from "./crear-tarea";
+import { RepositoryForm } from "./developer-workflow-forms";
 import TareasProyecto from "./tareas-proyecto";
 import { ErrorEmpty, formatDate, useMcpRead } from "./use-mcp";
 
 type Project = {
   id: string;
   name: string;
+  version: number;
+  githubRepo?: string | null;
+  githubSyncMode?: string;
   status?: string;
   startsAt?: string;
   updatedAt?: string;
@@ -55,6 +59,16 @@ export default function Command() {
                 target={<CrearTarea projectId={project.id} />}
               />
               <Action.OpenInBrowser title="Abrir En Doscientos" url={`${BACKOFFICE_URL}/projects/${project.id}`} />
+              {project.githubRepo ? (
+                <Action.OpenInBrowser title="Abrir Repositorio En GitHub" url={project.githubRepo} />
+              ) : null}
+              {project.githubSyncMode !== "bidirectional" ? (
+                <Action.Push
+                  title={project.githubRepo ? "Cambiar Enlace De GitHub" : "Enlazar Repositorio De GitHub"}
+                  icon={Icon.Link}
+                  target={<RepositoryForm project={project} onDone={revalidate} />}
+                />
+              ) : null}
               <Action.CopyToClipboard title="Copiar ID Del Proyecto" content={project.id} />
               <Action title="Actualizar" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>

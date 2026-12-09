@@ -7,6 +7,8 @@ Extensión local para usar las herramientas anunciadas por el MCP de Doscientos 
 - **Doscientos**: menú de accesos rápidos.
 - **Buscar leads**: búsqueda en vivo, filtro por estado, resultados por última actualización, detalle básico y enlace a la ficha del backoffice.
 - **Operativa diaria**: resumen de prioridades devuelto por `get_daily_operations`.
+- **Buscar proyectos**: abre tareas y el repositorio, o enlaza una URL de GitHub sin activar sincronización.
+- **Tareas del proyecto**: filtro «Solo bloqueadas», motivo visible, formulario para bloquear/editar (responsable y fecha opcionales) y acción para desbloquear. También permite abrir la tarea, issue y PR.
 - **Explorar herramientas MCP**: lista automáticamente las herramientas que publique el servidor. Los campos se generan desde el JSON Schema MCP. Los campos complejos aceptan JSON. Las acciones de escritura piden confirmación antes de enviarse.
 
 ## Requisitos
